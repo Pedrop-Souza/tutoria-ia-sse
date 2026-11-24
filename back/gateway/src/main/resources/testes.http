@@ -1,0 +1,32 @@
+### Login (copie o token retornado para a variável @token abaixo)
+POST http://localhost:8080/auth/login
+Content-Type: application/json
+
+{
+  "username": "aluno1",
+  "password": "123"
+}
+
+###
+@token = COLE_O_TOKEN_AQUI
+
+### Abre o stream SSE do usuário (deixe rodando e envie uma pergunta)
+GET http://localhost:8080/respostas/stream
+Authorization: Bearer {{token}}
+
+### Envia uma pergunta
+POST http://localhost:8080/perguntas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "texto": "O que é escopo?"
+}
+
+### Sem token (deve retornar 401)
+POST http://localhost:8080/perguntas
+Content-Type: application/json
+
+{
+  "texto": "O que é escopo?"
+}
