@@ -1,4 +1,14 @@
 services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "3307:3306"     # 3307 no PC para não conflitar com um MySQL instalado localmente
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=tutoria
+    volumes:
+      - mysql-data:/var/lib/mysql
+
   rabbitmq:
     image: rabbitmq:4-management
     ports:
@@ -25,5 +35,6 @@ services:
     restart: on-failure
 
 volumes:
+  mysql-data:
   rabbitmq-data:
   ollama-data:

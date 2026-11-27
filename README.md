@@ -19,14 +19,14 @@ React ──POST /perguntas (JWT)──► Gateway ──► perguntas.exchange 
 | `back/gateway` | Spring Boot (Web + Security/JWT + AMQP). Recebe perguntas e envia respostas via SSE | 8080  |
 | `back/worker`  | Spring Boot **sem servidor web**. Consome perguntas, chama a LLM, publica respostas | -     |
 | `front`        | React + Vite + TypeScript                                                      | 5173  |
-| `docker-compose.yml` | RabbitMQ (5672, painel em 15672) e Ollama (11434) com o modelo `llama3.2` |       |
+| `docker-compose.yml` | MySQL (3307), RabbitMQ (5672, painel em 15672) e Ollama (11434) com o modelo `llama3.2` |       |
 
 ## Como rodar
 
 Pré-requisitos: Docker, JDK 21+ e Node 20+.
 
 ```bash
-# 1. RabbitMQ + Ollama (na primeira vez baixa o modelo llama3.2, ~2 GB)
+# 1. MySQL + RabbitMQ + Ollama (na primeira vez baixa o modelo llama3.2, ~2 GB)
 docker compose up -d
 
 # 2. Gateway
@@ -59,6 +59,8 @@ Acesse http://localhost:5173 e entre com `aluno1` / `123` (ou `aluno2` / `123`).
 - **Serialização**: `JacksonJsonMessageConverter` nos dois lados.
 - **Retry**: o `TutorService` do Worker tenta chamar a LLM até 3 vezes, esperando 2 segundos entre as
   tentativas. Se todas falharem, publica uma resposta com `erro: true`.
-- **Usuários**: ficam em memória no `SecurityConfig` do Gateway.
+- **Usuários**: ficam na tabela `usuario` do MySQL (banco `tutoria`, usuário `root`/`root`, porta 3307).
+  A tabela é recriada a cada start (`ddl-auto=create`) e o `GatewayApplication` insere `aluno1` e `aluno2`
+  com a senha criptografada em BCrypt. O `UsuarioService` busca o usuário no banco durante o login.
 
 Para testar a API sem o front, use `back/gateway/src/main/resources/testes.http`.
