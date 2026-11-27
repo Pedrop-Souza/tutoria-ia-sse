@@ -17,7 +17,7 @@ public class Usuario {
     @Column(unique = true, nullable = false)
     private String username;
 
-    private String senha;  // armazenada criptografada (BCrypt)
+    private String senha;
 
     public Usuario(String username, String senha) {
         this.username = username;

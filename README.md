@@ -61,6 +61,6 @@ Acesse http://localhost:5173 e entre com `aluno1` / `123` (ou `aluno2` / `123`).
   tentativas. Se todas falharem, publica uma resposta com `erro: true`.
 - **Usuários**: ficam na tabela `usuario` do MySQL (banco `tutoria`, usuário `root`/`root`, porta 3307).
   A tabela é recriada a cada start (`ddl-auto=create`) e o `GatewayApplication` insere `aluno1` e `aluno2`
-  com a senha criptografada em BCrypt. O `UsuarioService` busca o usuário no banco durante o login.
+  com a senha `123` (sem criptografia). O `UsuarioService` busca o usuário no banco durante o login.
 
 Para testar a API sem o front, use `back/gateway/src/main/resources/testes.http`.
