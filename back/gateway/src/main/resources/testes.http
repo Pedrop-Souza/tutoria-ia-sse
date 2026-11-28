@@ -1,20 +1,29 @@
-### Login (copie o token retornado para a variável @token abaixo)
-POST http://localhost:8080/auth/login
+### POST para /autenticacao/login
+POST http://localhost:8080/autenticacao/login
 Content-Type: application/json
 
 {
-  "username": "aluno1",
-  "password": "123"
+  "email": "aluno1@mail.com",
+  "senha": "123"
 }
 
-###
+### POST para /autenticacao/login com senha errada
+POST http://localhost:8080/autenticacao/login
+Content-Type: application/json
+
+{
+  "email": "aluno1@mail.com",
+  "senha": "errada"
+}
+
+### Token retornado pelo login
 @token = COLE_O_TOKEN_AQUI
 
-### Abre o stream SSE do usuário (deixe rodando e envie uma pergunta)
+### GET para /respostas/stream
 GET http://localhost:8080/respostas/stream
 Authorization: Bearer {{token}}
 
-### Envia uma pergunta
+### POST para /perguntas
 POST http://localhost:8080/perguntas
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -23,7 +32,16 @@ Content-Type: application/json
   "texto": "O que é escopo?"
 }
 
-### Sem token (deve retornar 401)
+### POST para /perguntas com texto vazio
+POST http://localhost:8080/perguntas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "texto": ""
+}
+
+### POST para /perguntas sem token
 POST http://localhost:8080/perguntas
 Content-Type: application/json
 

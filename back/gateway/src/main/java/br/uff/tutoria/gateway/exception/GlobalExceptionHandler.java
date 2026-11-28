@@ -3,36 +3,35 @@ package br.uff.tutoria.gateway.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ErrorResponse> handleAuthentication
-        (AuthenticationException e, HttpServletRequest request) {
-        return criarResposta(HttpStatus.UNAUTHORIZED, "Usuário ou senha inválidos", request);
-    }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValid
+        (MethodArgumentNotValidException e, HttpServletRequest request) {
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalArgument
-        (IllegalArgumentException e, HttpServletRequest request) {
-        return criarResposta(HttpStatus.BAD_REQUEST, e.getMessage(), request);
-    }
+        Map<String, String> map = new HashMap<>();
+        for (FieldError fe : e.getBindingResult().getFieldErrors()) {
+            map.put(fe.getField(), fe.getDefaultMessage());
+        }
 
-    private ResponseEntity<ErrorResponse> criarResposta(HttpStatus status, String mensagem,
-                                                        HttpServletRequest request) {
         ErrorResponse errorResponse = new ErrorResponse(
             LocalDateTime.now(),
-            status.value(),
-            status.name(),
+            HttpStatus.BAD_REQUEST.value(),
+            HttpStatus.BAD_REQUEST.name(),
             request.getMethod(),
             request.getRequestURI(),
-            mensagem);
-        return new ResponseEntity<>(errorResponse, status);
+            map,
+            e.getMessage());
+        return new ResponseEntity<>(errorResponse,HttpStatus.BAD_REQUEST);
     }
 }

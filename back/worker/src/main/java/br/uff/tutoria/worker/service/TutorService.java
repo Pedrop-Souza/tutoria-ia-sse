@@ -1,22 +1,22 @@
 package br.uff.tutoria.worker.service;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-@Slf4j
 @Service
 public class TutorService {
 
-    private static final int MAX_TENTATIVAS = 3;
-    private static final long ESPERA_ENTRE_TENTATIVAS_MS = 2000;
-
-    private final ChatClient chatClient;
-
     // O Spring AI cria o ChatClient.Builder já configurado para o Ollama
-    public TutorService(ChatClient.Builder chatClientBuilder) {
-        this.chatClient = chatClientBuilder.build();
-    }
+    @Autowired
+    private ChatClient.Builder chatClientBuilder;
+
+    @Value("${tutor.retry.maxTentativas}")
+    private int maxTentativas;
+
+    @Value("${tutor.retry.esperaEntreTentativas}")
+    private long esperaEntreTentativas;
 
     // Enriquecimento (prompt engineering): envolve a pergunta numa máscara de sistema
     private String montarPrompt(String pergunta) {
@@ -27,25 +27,34 @@ public class TutorService {
     // Chamada bloqueante à LLM, com retry: se falhar, espera 2s e tenta de novo
     public String responder(String pergunta) {
         String prompt = montarPrompt(pergunta);
-        for (int tentativa = 1; ; tentativa++) {
+        RuntimeException ultimoErro = null;
+        for (int tentativa = 1; tentativa <= maxTentativas; tentativa++) {
             try {
-                return chatClient.prompt()
+                return chatClientBuilder.build()
+                    .prompt()
                     .user(prompt)
                     .call()
                     .content();
-            } catch (Exception e) {
-                log.warn("Falha ao chamar a LLM (tentativa {} de {}): {}",
-                    tentativa, MAX_TENTATIVAS, e.getMessage());
-                if (tentativa == MAX_TENTATIVAS) {
-                    throw new RuntimeException("A LLM não respondeu após " + MAX_TENTATIVAS + " tentativas", e);
-                }
-                try {
-                    Thread.sleep(ESPERA_ENTRE_TENTATIVAS_MS);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    throw new RuntimeException(ie);
+            }
+            catch(RuntimeException e) {
+                System.out.println("***** Falha ao chamar a LLM (tentativa " + tentativa + " de " +
+                                   maxTentativas + "): " + e.getMessage());
+                ultimoErro = e;
+                if (tentativa < maxTentativas) {
+                    esperar();
                 }
             }
+        }
+        throw new RuntimeException("A LLM não respondeu após " + maxTentativas + " tentativas", ultimoErro);
+    }
+
+    private void esperar() {
+        try {
+            Thread.sleep(esperaEntreTentativas);
+        }
+        catch(InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
         }
     }
 }

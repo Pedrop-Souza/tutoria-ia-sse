@@ -5,6 +5,7 @@ import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
@@ -21,7 +22,10 @@ public class RabbitConfig {
 
     public static final String RESPOSTAS_EXCHANGE = "respostas.exchange";
     public static final String RESPOSTAS_QUEUE = "respostas.queue";
-    public static final String RESPOSTAS_ROUTING_KEY = "respostas";
+    // A resposta é publicada com a routing key do usuário: respostas.<idUsuario> (ex: respostas.1)
+    public static final String RESPOSTAS_ROUTING_KEY = "respostas.";
+    // respostas.queue recebe as respostas de todos os usuários (* = uma palavra qualquer)
+    public static final String RESPOSTAS_BINDING_KEY = "respostas.*";
 
     // Filas duráveis: sobrevivem a um restart do RabbitMQ
     @Bean
@@ -44,14 +48,15 @@ public class RabbitConfig {
         return QueueBuilder.durable(RESPOSTAS_QUEUE).build();
     }
 
+    // Topic exchange: roteia pela routing key do usuário (respostas.<idUsuario>)
     @Bean
-    public DirectExchange respostasExchange() {
-        return new DirectExchange(RESPOSTAS_EXCHANGE, true, false);
+    public TopicExchange respostasExchange() {
+        return new TopicExchange(RESPOSTAS_EXCHANGE, true, false);
     }
 
     @Bean
     public Binding respostasBinding() {
-        return BindingBuilder.bind(respostasQueue()).to(respostasExchange()).with(RESPOSTAS_ROUTING_KEY);
+        return BindingBuilder.bind(respostasQueue()).to(respostasExchange()).with(RESPOSTAS_BINDING_KEY);
     }
 
     // Serializa/desserializa as mensagens como JSON (Jackson).

@@ -1,6 +1,7 @@
 package br.uff.tutoria.gateway.exception;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 public record ErrorResponse(
     LocalDateTime localDateTime,
@@ -8,5 +9,6 @@ public record ErrorResponse(
     String error,
     String metodo,
     String requestUri,
+    Map<String, String>map,
     String message) {
 }
