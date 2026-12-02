@@ -19,7 +19,7 @@ React ──POST /perguntas (JWT)──► Gateway ──► perguntas.exchange 
 | `back/gateway` | Spring Boot (Web + Security/JWT com jjwt + AMQP). Recebe perguntas e envia respostas via SSE | 8080  |
 | `back/worker`  | Spring Boot **sem servidor web**. Consome perguntas, chama a LLM, publica respostas | -     |
 | `front`        | React + Vite + TypeScript (React Router, TanStack Query, Zustand, Tailwind, React Hook Form + Zod) | 5173  |
-| `docker-compose.yml` | MySQL (3307), RabbitMQ (5672, painel em 15672) e Ollama (11434) com o modelo `llama3.2` |       |
+| `docker-compose.yml` | MySQL (3307), RabbitMQ (5674, painel em 15674) e Ollama (11434) com o modelo `llama3.2` |       |
 
 ## Como rodar
 
