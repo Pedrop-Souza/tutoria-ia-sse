@@ -28,70 +28,44 @@ import java.util.List;
 
 @AllArgsConstructor
 @Configuration
-// Para habilitar o uso de @PreAuthorize nos métodos de controladores ou serviço
-@EnableMethodSecurity  // @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final UsuarioDetailsService usuarioDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    // Libera CORS apenas para o front em localhost:5173, em todas as rotas.
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of("http://localhost:5173"));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept"));
-        // Permite que requisições de origens diferentes enviem credenciais.
-        // Permite o envio de informações de autenticação, cookies, etc em requisições CORS.
         configuration.setAllowCredentials(true);
+        // Tempo em segundos que o navegador guarda o resultado do preflight (OPTIONS).
         configuration.setMaxAge(3600L);
-        // setMaxAge(3600L) define por quantos segundos (aqui, 1 hora) o navegador pode guardar
-        // em cache o resultado da requisição preflight. Ele é enviado no cabeçalho
-        // Access-Control-Max-Age.
-        // Contexto: em requisições CORS "não simples", como PUT/DELETE ou com o cabeçalho
-        // Authorization ou Content-Type: application/json, o navegador envia antes uma requisição
-        // OPTIONS (preflight) perguntando ao servidor se a origem, o método e os cabeçalhos são
-        // permitidos. Só depois envia a requisição real.
-        // Efeito: durante esse tempo, o navegador não repete o preflight para a mesma combinação
-        // de URL, método e cabeçalhos. Isso reduz o número de requisições OPTIONS, então cada
-        // operação tende a ficar mais rápida.
-        // O cache é por navegador, e os navegadores limitam o valor (Chrome: máximo de 2 horas;
-        // Firefox: 24 horas). Os 3600 s estão dentro do limite.
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        // / é a raiz do servidor e /** é um padrão de PathMatch que indica todas as rotas e subrotas
-        // seguem essa mesma configuração de CORS.
-        // Isto é, qq requisição será atendida por esta configuração.
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
 
+    // Define as regras de acesso: sessão stateless, login público e o resto exige token válido.
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
         System.out.println("***************** Executou o método securityFilterChain de SecurityFilterChain");
         httpSecurity
             .sessionManagement(c -> c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
-            // Cross Site Request Forgery - Um tipo de ataque utilizado em session based autentication
-            // Em aplicações restful, como este tipo de ataque não acontece, deve ser desabilitado por questão
-            // de desempenho. Na linha abaixo é possível mudar para method reference.
-            // Cross-Site Request Forgery
             .csrf(c -> c.disable())
             .cors(c -> c.configurationSource(corsConfigurationSource()))
 
             .authorizeHttpRequests(authorize -> authorize
-                // O SseEmitter envia os eventos em despachos ASYNC, que não passam de novo pelo
-                // JwtAuthenticationFilter. A requisição original (GET /respostas/stream) já foi autenticada.
+                // O SseEmitter envia eventos em despacho ASYNC, que não passa de novo pelo filtro JWT.
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-
-                // qq usuário pode se logar
                 .requestMatchers(HttpMethod.POST, "/autenticacao/login").permitAll()
-
-                // Para enviar perguntas e receber as respostas (/perguntas e /respostas) é preciso estar logado
                 .anyRequest().authenticated())
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(ex -> {
-                // Quando o usuário não está logado, por default, é retornado o erro 403 - FORBIDDEN
-                // Estamos mudando para 401 - UNAUTHORIZED
+                // Por padrão o Spring responde 403 sem login. Aqui o retorno é 401.
                 ex.authenticationEntryPoint((request, response, authException) -> {
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
                     response.setContentType("application/json");
@@ -103,9 +77,7 @@ public class SecurityConfig {
                         """);
                 });
 
-                // Quando o usuário está autenticado mas não possui o perfil (ROLE) necessário para
-                // acessar o recurso, por default é retornado o erro 401 - UNAUTHORIZED.
-                // Estamos mudando para 403 - FORBIDDEN
+                // Por padrão o Spring responde 401 sem o perfil necessário. Aqui o retorno é 403.
                 ex.accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.setStatus(HttpStatus.FORBIDDEN.value());
                     response.setContentType("application/json");
@@ -118,16 +90,17 @@ public class SecurityConfig {
                 });
             });
 
-        return httpSecurity.build();  // Cria um objeto SecurityFilterChain.
+        return httpSecurity.build();
     }
 
+    // Algoritmo BCrypt para comparar a senha informada com o hash salvo no banco.
     @Bean
     public PasswordEncoder passwordEncoder() {
         System.out.println("1. ***** Executou o método passwordEncoder()");
-        // BCryptPasswordEncoder é o algoritmo recomendado para efetuar o hash das senhas.
         return new BCryptPasswordEncoder();
     }
 
+    // Provedor que valida o login: busca o usuário com UsuarioDetailsService e confere a senha com o passwordEncoder.
     @Bean
     public AuthenticationProvider authenticationProvider() {
         System.out.println("3. ***** Executou authenticationProvider()");
@@ -136,16 +109,7 @@ public class SecurityConfig {
         return provider;
     }
 
-    // Quando tentarmos efetuar um login através de AuthenticationController, o método
-    // authenticate() de AuthenticationManager vai chamar o método authenticate() de um
-    // AuthenticationProvider (no nosso caso, DaoAuthenticationProvider), que irá chamar
-    // o método loadUserByUsename() de UsuarioDetailsService (a classe que implementa a interface
-    // UserDetailsService - que possui o método loadUserByUsername()).
-
-    // O DaoAuthenticationProvider irá chamar o método loadUserByUsername() de
-    // usuarioDetailsService para recuperar do banco de dados a senha do usuário. Em seguida ele
-    // usa o passwordEncoder para criptografar a senha recebida do usuário e a compra com
-    // a senha recuperada do banco de dados.
+    // Gerenciador de autenticação usado pelo AuthenticationController no login.
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config)
         throws Exception {

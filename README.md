@@ -34,8 +34,8 @@ docker compose up -d
 cd back/gateway
 ./mvnw spring-boot:run
 
-# 3. Worker (outro terminal; pode subir mais de um). Na primeira vez, crie o arquivo
-#    back/worker/.env com a chave do Groq (https://console.groq.com/keys). Ex: GROQ_API_KEY=gsk_...
+# 3. Worker (outro terminal; pode subir mais de um). Antes, obtenha a chave do Groq e crie
+#    o arquivo back/worker/.env (veja a seção "Chave da API do Groq" abaixo).
 cd back/worker
 ./mvnw spring-boot:run
 
@@ -46,6 +46,28 @@ npm run dev
 ```
 
 Acesse http://localhost:5173 e entre com `aluno1@mail.com` / `123` (ou `aluno2@mail.com` / `123`).
+
+## Chave da API do Groq
+
+O Worker usa o Groq (API de LLM na nuvem) por padrão. Sem a chave, as perguntas falham com erro de
+autenticação. Para obtê-la e configurá-la:
+
+1. Crie uma conta em https://console.groq.com e gere uma chave em https://console.groq.com/keys.
+   A chave começa com `gsk_` e só é mostrada uma vez, então copie na hora.
+2. Crie o arquivo `back/worker/.env` com a linha abaixo, substituindo pelo valor da sua chave:
+
+   ```
+   GROQ_API_KEY=gsk_sua_chave_aqui
+   ```
+
+3. Não coloque a chave em `application.properties` nem no código, e não a envie para o git. O arquivo
+   `.env` já está no `.gitignore` do Worker.
+4. Se rodar o Worker pela IDE (IntelliJ), o `.env` não é lido automaticamente. Adicione
+   `GROQ_API_KEY=<sua chave>` em **Environment variables** da configuração de execução.
+
+Para usar o Ollama local no lugar do Groq (sem chave), troque `spring.ai.model.chat=openai` por
+`spring.ai.model.chat=ollama` em `back/worker/src/main/resources/application.properties`. Isso exige o
+container `ollama` do `docker-compose.yml` em execução.
 
 ## Detalhes da implementação
 
