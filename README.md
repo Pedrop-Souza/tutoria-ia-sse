@@ -1,12 +1,12 @@
 # Sistema de Tutoria Assíncrono com IA
 
 Sistema distribuído de perguntas e respostas: o React envia a pergunta, o Gateway publica no RabbitMQ,
-o Worker consulta uma LLM (Ollama via Spring AI) e a resposta volta ao React via **SSE**.
+o Worker consulta uma LLM via Spring AI (Groq na nuvem, ou Ollama local) e a resposta volta ao React via **SSE**.
 
 ```
 React ──POST /perguntas (JWT)──► Gateway ──► perguntas.exchange ──► perguntas.queue ──► Worker
   ▲                                                                                      │
-  │                                                                                Spring AI (Ollama)
+  │                                                                          Spring AI (Groq/Ollama)
   │                                                                                      │
   └──SSE /respostas/stream (JWT)── Gateway ◄── respostas.queue ◄── respostas.exchange ◄──┘
                                  (@RabbitListener + SseEmitter)
@@ -19,7 +19,7 @@ React ──POST /perguntas (JWT)──► Gateway ──► perguntas.exchange 
 | `back/gateway` | Spring Boot (Web + Security/JWT com jjwt + AMQP). Recebe perguntas e envia respostas via SSE | 8080  |
 | `back/worker`  | Spring Boot **sem servidor web**. Consome perguntas, chama a LLM, publica respostas | -     |
 | `front`        | React + Vite + TypeScript (React Router, TanStack Query, Zustand, Tailwind, React Hook Form + Zod) | 5173  |
-| `docker-compose.yml` | MySQL (3307), RabbitMQ (5674, painel em 15674) e Ollama (11434) com o modelo `llama3.2` |       |
+| `docker-compose.yml` | MySQL (3307), RabbitMQ (5674, painel em 15674) e Ollama (11434) com o modelo `llama3.2` (opcional, ver abaixo) |       |
 
 ## Como rodar
 
@@ -34,7 +34,8 @@ docker compose up -d
 cd back/gateway
 ./mvnw spring-boot:run
 
-# 3. Worker (outro terminal; pode subir mais de um)
+# 3. Worker (outro terminal; pode subir mais de um). Na primeira vez, crie o arquivo
+#    back/worker/.env com a chave do Groq (https://console.groq.com/keys). Ex: GROQ_API_KEY=gsk_...
 cd back/worker
 ./mvnw spring-boot:run
 
@@ -64,6 +65,10 @@ Acesse http://localhost:5173 e entre com `aluno1@mail.com` / `123` (ou `aluno2@m
 - **Um worker por pergunta**: o Worker usa `prefetch=1`, então o RabbitMQ entrega cada pergunta ao primeiro worker
   disponível (dá para subir vários workers ao mesmo tempo).
 - **Serialização**: `JacksonJsonMessageConverter` nos dois lados.
+- **LLM**: o Worker tem os dois starters do Spring AI (OpenAI e Ollama), e `spring.ai.model.chat` no
+  `application.properties` escolhe qual é usado. O padrão é `openai`, apontando para o Groq (modelos open source
+  na nuvem, com API compatível com a da OpenAI; a chave fica na variável `GROQ_API_KEY` do arquivo
+  `back/worker/.env`, fora do git). Trocando para `ollama`, o Worker usa o Ollama do `docker-compose.yml`, sem chave.
 - **Retry**: o `TutorService` do Worker tenta chamar a LLM até 3 vezes, esperando 2 segundos entre as
   tentativas. Se todas falharem, publica uma resposta com `erro: true`.
 - **Usuários**: ficam na tabela `usuario` do MySQL (banco `tutoria`, usuário `root`/`root`, porta 3307).

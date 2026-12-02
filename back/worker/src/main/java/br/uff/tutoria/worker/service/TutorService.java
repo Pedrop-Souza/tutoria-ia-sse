@@ -8,7 +8,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class TutorService {
 
-    // O Spring AI cria o ChatClient.Builder já configurado para o Ollama
+    // O Spring AI cria o ChatClient.Builder já configurado para a LLM escolhida em
+    // spring.ai.model.chat (Groq ou Ollama)
     @Autowired
     private ChatClient.Builder chatClientBuilder;
 
